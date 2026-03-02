@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EU Free Trade Agreements - Interactive Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #ffffff;
+            color: #2c2c2c;
+            overflow: hidden;
+        }
+        
+        .header-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background: #000000;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 40px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
+        
+        .header-title {
+            color: white;
+            font-size: 20px;
+            font-weight: 400;
+            letter-spacing: -0.3px;
+        }
+        
+        .container {
+            display: flex;
+            height: calc(100vh - 60px);
+            margin-top: 60px;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #d0e8f2;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .legend-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            z-index: 500;
+            min-width: 280px;
+        }
+        
+        .legend-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #000000;
+            margin-bottom: 15px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #53565A;
+        }
+        
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            flex-shrink: 0;
+        }
+        
+        .info-panel {
+            width: 0;
+            background: white;
+            border-left: 1px solid #e0e0e0;
+            overflow-y: auto;
+            padding: 0;
+            display: none;
+            flex-direction: column;
+        }
+        
+        .info-panel.active {
+            width: 450px;
+            padding: 30px;
+            display: flex;
+        }
+        
+        .info-panel-header {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+        }
+        
+        .info-panel-close {
+            cursor: pointer;
+            font-size: 28px;
+            color: #A0A0A0;
+            background: none;
+            border: none;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .info-panel-close:hover {
+            color: #000000;
+        }
+        
+        .info-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            color: #A0A0A0;
+        }
+        
+        .info-placeholder p {
+            font-size: 16px;
+            max-width: 300px;
+        }
+        
+        .info-content {
+            display: none;
+        }
+        
+        .info-content.active {
+            display: block;
+        }
+        
+        .country-header {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #86BC25;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        
+        .country-header-content {
+            flex: 1;
+        }
+        
+        .info-panel-close {
+            cursor: pointer;
+            font-size: 28px;
+            color: #A0A0A0;
+            background: none;
+            border: none;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        
+        .info-panel-close:hover {
+            color: #000000;
+        }
+        
+        .country-name {
+            font-size: 28px;
+            font-weight: 600;
+            color: #000000;
+            margin-bottom: 8px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            color: white;
+            margin-top: 8px;
+        }
+        
+        .status-in-place { background: rgb(111, 194, 180); }
+        .status-pending { background: rgb(134, 188, 37); }
+        .status-negotiation { background: rgb(196, 214, 0); color: #000; }
+        .status-on-hold { background: rgb(237, 139, 0); }
+        .status-no-agreement { background: rgb(208, 208, 206); color: #000; }
+        .status-eu { background: rgb(0, 124, 176); }
+        
+        .info-section {
+            margin-bottom: 25px;
+        }
+        
+        .info-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #86BC25;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        
+        .info-section-content {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #53565A;
+        }
+        
+        .info-section-content ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .info-section-content li {
+            padding-left: 20px;
+            position: relative;
+            margin-bottom: 8px;
+        }
+        
+        .info-section-content li::before {
+            content: '•';
+            position: absolute;
+            left: 0;
+            color: #86BC25;
+            font-weight: bold;
+        }
+        
+        .timeline-item {
+            padding-left: 20px;
+            border-left: 2px solid #86BC25;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+        }
+        
+        .timeline-date {
+            font-weight: 600;
+            color: #046A38;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        
+        .timeline-event {
+            font-size: 14px;
+            color: #53565A;
+            line-height: 1.5;
+        }
+        
+        .last-update {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+            font-size: 12px;
+            color: #A0A0A0;
+            text-align: center;
+        }
+        
+        .updated-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.3));
+        }
+        
+        .legend-item {
+            cursor: pointer;
+            transition: background-color 0.2s;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        
+        .legend-item:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .countries-list-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 2px solid #86BC25;
+            max-height: 40vh;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+            display: none;
+            z-index: 1000;
+        }
+        
+        .countries-list-panel.active {
+            display: block;
+        }
+        
+        .countries-list-panel.status-eu {
+            border-top-color: rgb(0, 124, 176);
+        }
+        
+        .countries-list-panel.status-in-place {
+            border-top-color: rgb(111, 194, 180);
+        }
+        
+        .countries-list-panel.status-pending {
+            border-top-color: rgb(134, 188, 37);
+        }
+        
+        .countries-list-panel.status-negotiation {
+            border-top-color: rgb(196, 214, 0);
+        }
+        
+        .countries-list-panel.status-on-hold {
+            border-top-color: rgb(237, 139, 0);
+        }
+        
+        .countries-list-panel.status-no-agreement {
+            border-top-color: rgb(208, 208, 206);
+        }
+        
+        .countries-list-header {
+            font-size: 18px;
+            font-weight: 600;
+            color: #000000;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .countries-list-close {
+            cursor: pointer;
+            font-size: 24px;
+            color: #A0A0A0;
+        }
+        
+        .countries-list-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        
+        .country-item {
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            border-left: 3px solid #86BC25;
+            font-size: 14px;
+            color: #53565A;
+        }
+        
+        .country-item.status-eu {
+            border-left-color: rgb(0, 124, 176);
+        }
+        
+        .country-item.status-in-place {
+            border-left-color: rgb(111, 194, 180);
+        }
+        
+        .country-item.status-pending {
+            border-left-color: rgb(134, 188, 37);
+        }
+        
+        .country-item.status-negotiation {
+            border-left-color: rgb(196, 214, 0);
+        }
+        
+        .country-item.status-on-hold {
+            border-left-color: rgb(237, 139, 0);
+        }
+        
+        .country-item.status-no-agreement {
+            border-left-color: rgb(208, 208, 206);
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .map-container {
+                height: 50vh;
+            }
+            
+            .info-panel {
+                width: 100%;
+                height: 50vh;
+                border-left: none;
+                border-top: 1px solid #e0e0e0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <h1 class="header-title">EU Free Trade Agreements - Interactive Map</h1>
+    </div>
+    
+    <div class="container">
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <div class="legend-panel">
+                <div class="legend-title">Agreement Status</div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(0, 124, 176);"></div>
+                    <span>European Union</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(111, 194, 180);"></div>
+                    <span>In Place</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(134, 188, 37);"></div>
+                    <span>Pending Ratification</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(196, 214, 0);"></div>
+                    <span>Under Negotiation</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(237, 139, 0);"></div>
+                    <span>On Hold</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgb(208, 208, 206);"></div>
+                    <span>No Agreement</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="info-panel">
+            <div class="info-placeholder" id="placeholder">
+            </div>
+            
+            <div class="info-content" id="infoContent"></div>
+        </div>
+    </div>
+    
+    <div class="countries-list-panel" id="countriesListPanel">
+        <div class="countries-list-header">
+            <span id="countriesListTitle">Countries with FTA in Place</span>
+            <span class="countries-list-close" id="closeCountriesList">&times;</span>
+        </div>
+        <div class="countries-list-content" id="countriesListContent"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-ajax@2.1.0/dist/leaflet.ajax.min.js"></script>
+    <script>
+        // Global variables
+        let countryDatabase = {};
+        let countryStatus = {};
+        let mapInstance = null;
+        let allGeoJSONCountries = []; // Store all countries from GeoJSON
+
+        // Initialize data directly
+        function initializeData() {
+            // EU Countries
+            const euCountries = ['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden'];
+            
+            // In Place Countries
+            const inPlaceCountries = ['Albania', 'Algeria', 'Andorra', 'Armenia', 'Antigua and Barbuda', 'Bahamas', 'Barbados', 'Belize', 'Bosnia and Herzegovina', 'Botswana', 'Cameroon', 'Canada', 'Chile', 'Colombia', 'Comoros', 'Costa Rica', 'Côte d\'Ivoire', 'Dominica', 'Dominican Republic', 'Ecuador', 'Egypt', 'El Salvador', 'Eswatini', 'Fiji', 'Georgia', 'Ghana', 'Grenada', 'Guatemala', 'Guyana', 'Honduras', 'Iceland', 'Iraq', 'Israel', 'Jamaica', 'Japan', 'Jordan', 'Kenya', 'Kosovo', 'Lebanon', 'Lesotho', 'Liechtenstein', 'Madagascar', 'Mauritius', 'Mexico', 'Moldova', 'Montenegro', 'Morocco', 'Mozambique', 'Namibia', 'New Zealand', 'Nicaragua', 'North Macedonia', 'Norway', 'Panama', 'Peru', 'Saint Kitts and Nevis', 'Saint Lucia', 'Saint Vincent and the Grenadines', 'Samoa', 'San Marino', 'Serbia', 'Seychelles', 'Singapore', 'Solomon Islands', 'South Africa', 'South Korea', 'Switzerland', 'Suriname', 'Tonga', 'Trinidad and Tobago', 'Tunisia', 'Turkey', 'Ukraine', 'United Kingdom', 'Vietnam', 'Zimbabwe', 'Faroe Islands', 'Palestinian Authority'];
+            
+            // Build country database
+            const countryData = {
+                'Australia': { status: 'On Hold', displayName: 'Australia', currentSituation: 'Negotiations stalled since 2023, however renewed momentum with the re-election in May 2025 of Australian Prime Minister. At the G7 Summit (June 18, 2025), Brussels and Canberra committed to advancing free-trade negotiations.', keyPoints: ['Talks collapsed in 2023 after Canberra accused Brussels of failing to offer sufficient market access for beef, sheep, dairy and sugar.', 'No new negotiations held in 2025', 'EU Commission President scheduled to visit Australia in February 2026'], nextSteps: 'High-level diplomatic engagement with EU Commission President visit in February 2026.', timeline: [{ date: 'June 2023', event: '15th Round of negotiation' }, { date: 'June 2025', event: 'Announcement of the resumption of the negotiations' }, { date: 'February 2026', event: 'EU Commission President visit to Australia' }] },
+                'United States': { status: 'On Hold', displayName: 'United States', currentSituation: 'European Union has halted the ratification process of its trade agreement with the U.S. as it seeks more information on the Trump Administration\'s new plans regarding tariffs. It remains unclear how the SCOTUS ruling will affect trade agreements and frameworks reached with other partners, including any implications for sector-specific tariffs covered in some of those arrangements.', keyPoints: ['The European Union committed to remove its import duties on all U.S. industrial goods and to provide preferential market access for a wide range of U.S. seafood and agricultural goods,', 'Trump\'s latest tariffs of 10% will be imposed for 150 days from today under Section 122 of the 1974 Trade Act. The latter applies indiscriminately to all countries exporting to the United States and is imposed on top of the Most Favoured Nation (MFN) rate.', 'The surcharge does not affect the tariffs on cars or steel and does not apply to critical minerals, pharmaceuticals, some electronic products, beef, tomatoes and oranges and any products subject to \'Section 232\' tariffs imposed on grounds of national security.'], nextSteps: 'Pending clarification on the U.S. legal framework around tariffs in view of ratification by the EU Parliament of the Turnberry deal.', timeline: [{ date: '2 April 2025', event: 'Trump announces "Liberation Day" tariffs imposing a baseline 10% tariff on nearly every country, with some countries given higher rates (e.g. EU 20%)' }, { date: '27 July 2025', event: 'The U.S. and EU reached a framework agreement that established a 15% "all-inclusive" tariff ceiling on most EU exports to the U.S' }, { date: '20 February 2026', event: 'Supreme Court ruled that Trump had exceeded his authority in using the 1977 International Emergency Economic Powers Act, which was the legal basis for the broad 15% tariff on EU products.' }, { date: '24 July 2026', event: 'After the 150 days expiration, Congress could also vote to extend the duties.' }] },
+                'United States of America': { status: 'On Hold', displayName: 'United States', currentSituation: 'European Union has halted the ratification process of its trade agreement with the U.S. as it seeks more information on the Trump Administration\'s new plans regarding tariffs. It remains unclear how the SCOTUS ruling will affect trade agreements and frameworks reached with other partners, including any implications for sector-specific tariffs covered in some of those arrangements.', keyPoints: ['The European Union committed to remove its import duties on all U.S. industrial goods and to provide preferential market access for a wide range of U.S. seafood and agricultural goods,', 'Trump\'s latest tariffs of 10% will be imposed for 150 days from today under Section 122 of the 1974 Trade Act. The latter applies indiscriminately to all countries exporting to the United States and is imposed on top of the Most Favoured Nation (MFN) rate.', 'The surcharge does not affect the tariffs on cars or steel and does not apply to critical minerals, pharmaceuticals, some electronic products, beef, tomatoes and oranges and any products subject to \'Section 232\' tariffs imposed on grounds of national security.'], nextSteps: 'Pending clarification on the U.S. legal framework around tariffs in view of ratification by the EU Parliament of the Turnberry deal.', timeline: [{ date: '2 April 2025', event: 'Trump announces "Liberation Day" tariffs imposing a baseline 10% tariff on nearly every country, with some countries given higher rates (e.g. EU 20%)' }, { date: '27 July 2025', event: 'The U.S. and EU reached a framework agreement that established a 15% "all-inclusive" tariff ceiling on most EU exports to the U.S' }, { date: '20 February 2026', event: 'Supreme Court ruled that Trump had exceeded his authority in using the 1977 International Emergency Economic Powers Act, which was the legal basis for the broad 15% tariff on EU products.' }, { date: '24 July 2026', event: 'After the 150 days expiration, Congress could also vote to extend the duties.' }] },
+                'Argentina': { status: 'Pending Ratification', displayName: 'Argentina (Mercosur)', currentSituation: 'Signed January 17, 2026, and pending provisional entry into force.\nIn parallel, the ECJ will provide an opinion prior to the ratification of the agreement by the EU Parliament and Member States.', keyPoints: ['Requires ratification by European Parliament and Member States', 'European Parliament adopted by 334 votes to 324, with 11 abstentions, a resolution seeking an opinion from the Court of Justice on the compatibility with the Treaties.', 'The court will examine whether the European Commission\'s strategy to split the deal—creating an interim trade agreement and a broader partnership agreement—is legal.', 'ECJ opinion process takes 18-24 months', 'Under EU law, the trade deal can enter into force provisionally – meaning tariffs would be scrapped on most goods on both sides – two months after a Mercosur state ratifies the deal internally and notifies Brussels', 'The Commission must also notify Mercosur states that it will provisionally implement the agreement', 'Uruguay and Argentina have become the first countries to fully ratify the deal. Both countries have formally requested provisional application from the EU executive'], nextSteps: 'Monitor the provisional application date\nAwait ECJ opinion', timeline: [{ date: 'January 17, 2026', event: 'Agreement signed' }, { date: 'January 21, 2026', event: 'European Parliament seeks an opinion from the Court of Justice' }, { date: 'February 26, 2026', event: 'Uruguay and Argentina ratify and request provisional application' }, { date: 'February 27, 2026', event: 'European Commission announced on Friday the provisional application before full ratification' }, { date: '2026-2027', event: 'ECJ opinion process (18-24 months)' }] },
+                'Brazil': { status: 'Pending Ratification', displayName: 'Brazil (Mercosur)', currentSituation: 'Signed January 17, 2026, and pending provisional entry into force.\nIn parallel, the ECJ will provide an opinion prior to the ratification of the agreement by the EU Parliament and Member States.', keyPoints: ['Requires ratification by European Parliament and Member States', 'European Parliament adopted by 334 votes to 324, with 11 abstentions, a resolution seeking an opinion from the Court of Justice on the compatibility with the Treaties.', 'The court will examine whether the European Commission\'s strategy to split the deal—creating an interim trade agreement and a broader partnership agreement—is legal.', 'ECJ opinion process takes 18-24 months', 'Under EU law, the trade deal can enter into force provisionally – meaning tariffs would be scrapped on most goods on both sides – two months after a Mercosur state ratifies the deal internally and notifies Brussels', 'The Commission must also notify Mercosur states that it will provisionally implement the agreement', 'Uruguay and Argentina have become the first countries to fully ratify the deal. Both countries have formally requested provisional application from the EU executive'], nextSteps: 'Monitor the provisional application date\nAwait ECJ opinion', timeline: [{ date: 'January 17, 2026', event: 'Agreement signed' }, { date: 'January 21, 2026', event: 'European Parliament seeks an opinion from the Court of Justice' }, { date: 'February 26, 2026', event: 'Uruguay and Argentina ratify and request provisional application' }, { date: 'February 27, 2026', event: 'European Commission announced on Friday the provisional application before full ratification' }, { date: '2026-2027', event: 'ECJ opinion process (18-24 months)' }] },
+                'Paraguay': { status: 'Pending Ratification', displayName: 'Paraguay (Mercosur)', currentSituation: 'Signed January 17, 2026, and pending provisional entry into force.\nIn parallel, the ECJ will provide an opinion prior to the ratification of the agreement by the EU Parliament and Member States.', keyPoints: ['Requires ratification by European Parliament and Member States', 'European Parliament adopted by 334 votes to 324, with 11 abstentions, a resolution seeking an opinion from the Court of Justice on the compatibility with the Treaties.', 'The court will examine whether the European Commission\'s strategy to split the deal—creating an interim trade agreement and a broader partnership agreement—is legal.', 'ECJ opinion process takes 18-24 months', 'Under EU law, the trade deal can enter into force provisionally – meaning tariffs would be scrapped on most goods on both sides – two months after a Mercosur state ratifies the deal internally and notifies Brussels', 'The Commission must also notify Mercosur states that it will provisionally implement the agreement', 'Uruguay and Argentina have become the first countries to fully ratify the deal. Both countries have formally requested provisional application from the EU executive'], nextSteps: 'Monitor the provisional application date\nAwait ECJ opinion', timeline: [{ date: 'January 17, 2026', event: 'Agreement signed' }, { date: 'January 21, 2026', event: 'European Parliament seeks an opinion from the Court of Justice' }, { date: 'February 26, 2026', event: 'Uruguay and Argentina ratify and request provisional application' }, { date: 'February 27, 2026', event: 'European Commission announced on Friday the provisional application before full ratification' }, { date: '2026-2027', event: 'ECJ opinion process (18-24 months)' }] },
+                'Uruguay': { status: 'Pending Ratification', displayName: 'Uruguay (Mercosur)', currentSituation: 'Signed January 17, 2026, and pending provisional entry into force.\nIn parallel, the ECJ will provide an opinion prior to the ratification of the agreement by the EU Parliament and Member States.', keyPoints: ['Requires ratification by European Parliament and Member States', 'European Parliament adopted by 334 votes to 324, with 11 abstentions, a resolution seeking an opinion from the Court of Justice on the compatibility with the Treaties.', 'The court will examine whether the European Commission\'s strategy to split the deal—creating an interim trade agreement and a broader partnership agreement—is legal.', 'ECJ opinion process takes 18-24 months', 'Under EU law, the trade deal can enter into force provisionally – meaning tariffs would be scrapped on most goods on both sides – two months after a Mercosur state ratifies the deal internally and notifies Brussels', 'The Commission must also notify Mercosur states that it will provisionally implement the agreement', 'Uruguay and Argentina have become the first countries to fully ratify the deal. Both countries have formally requested provisional application from the EU executive'], nextSteps: 'Monitor the provisional application date\nAwait ECJ opinion', timeline: [{ date: 'January 17, 2026', event: 'Agreement signed' }, { date: 'January 21, 2026', event: 'European Parliament seeks an opinion from the Court of Justice' }, { date: 'February 26, 2026', event: 'Uruguay and Argentina ratify and request provisional application' }, { date: 'February 27, 2026', event: 'European Commission announced on Friday the provisional application before full ratification' }, { date: '2026-2027', event: 'ECJ opinion process (18-24 months)' }] },
+                'Indonesia': { status: 'Pending Ratification', displayName: 'Indonesia', currentSituation: 'Comprehensive Economic Partnership Agreement signed and entering ratification phase.', keyPoints: ['Awaiting parliamentary ratification', 'Comprehensive economic partnership covering multiple sectors'], nextSteps: 'Parliamentary ratification process underway, targeting 2027 entry into force.', timeline: [{ date: 'September 2025', event: 'CEPA signed' }, { date: '2 March 2026', event: 'Publication of the text of the agreement' }, { date: '2027', event: 'Expected entry into force' }], usefulLinks: [{ title: 'Text of the agreements', url: 'https://policy.trade.ec.europa.eu/eu-trade-relationships-country-and-region/countries-and-regions/indonesia/eu-indonesia-agreements/text-agreements_en' }] },
+                'India': { status: 'Pending Ratification', displayName: 'India', currentSituation: 'Recently signed agreement entering lengthy ratification process.', keyPoints: ['Excludes sensitive agricultural sectors (beef, chicken, rice, sugar)', 'Ratification process expected to take at least one year', 'Strategic partnership with significant economic implications'], nextSteps: 'Ratification process underway, expected to take minimum one year.', timeline: [{ date: '27 January 2026', event: 'Agreement signed' }, { date: '27 February 2026', event: 'Publication of the provisional text of the agreement' }, { date: '2027+', event: 'Expected ratification completion (minimum 1 year)' }], usefulLinks: [{ title: 'Provisional text of the agreement', url: 'https://policy.trade.ec.europa.eu/eu-trade-relationships-country-and-region/countries-and-regions/india/eu-india-agreements/text-agreements_en' }] },
+                'United Arab Emirates': { status: 'Under Negotiation', displayName: 'United Arab Emirates', currentSituation: 'UAE-EU Free Trade Talks Progressing Rapidly', keyPoints: ['Bilateral agreement seen by EU as a building block (\'benchmark\') in view of the regional EU-GCC Agreement.'], nextSteps: '6th negotiation round scheduled for March or April in Brussels', timeline: [{ date: '24 June 2025', event: '1st round of negotiations' }, { date: 'February 2026', event: '5th round of negotiations' }] },
+                'Thailand': { status: 'Under Negotiation', displayName: 'Thailand', currentSituation: 'Negotiations relaunched in 2023. Target conclusion by end 2026.', keyPoints: ['Potential delays due to Thai Parliament dissolution', 'Thailand aims to conclude the talks by the end of this year.'], nextSteps: 'Monitor political developments in Thailand.', timeline: [{ date: '2023', event: 'Negotiations relaunched' }, { date: '2 February 2026', event: '8th Negotiations Round in Thailand' }, { date: 'End 2026', event: 'Target conclusion date' }] },
+                'Malaysia': { status: 'Under Negotiation', displayName: 'Malaysia', currentSituation: 'The negotiations were originally launched in 2010 but put on hold in 2012 at the request of Malaysia. Negotiations were formally relaunched on 20 January 2025', keyPoints: ['Steady progress toward comprehensive agreement', 'Targeting begin 2027 for the conclusion of the agreement'], nextSteps: 'Awaiting announcement of next negotiation round.', timeline: [{ date: 'January 20, 2025', event: 'Negotiations resumed' }, { date: 'June 2025', event: '1st round of negotiations' }, { date: 'November 2025', event: 'Last negotiation round' }] },
+                'Philippines': { status: 'Under Negotiation', displayName: 'Philippines', currentSituation: 'Accelerated negotiations with strategic timeline aligned to GSP+ expiration.', keyPoints: ['Aim to close negotiations this year'], nextSteps: '5th negotiation round in March 2026 with goal to finalize agreement.', timeline: [{ date: '2024', event: 'Negotiations relaunched' }, { date: 'March 2026', event: '5th negotiation round' }, { date: '2027', event: 'Target agreement completion (GSP+ expiration)' }] },
+                'Bahrain': { status: 'On Hold', displayName: 'Bahrain (Gulf Cooperation Council)', currentSituation: 'The focus of the EU has shifted to building the relationship through individual partnerships—specifically starting with the UAE—in the hopes of creating a more sustainable framework for future regional cooperation.', keyPoints: ['New negotiating directives adopted by the EU Council'], nextSteps: 'Re-launch of negotiations to be confirmed; focussed scoping is ongoing', timeline: [{ date: '2008', event: 'Suspension of the negotiations' }, { date: '20 June 2025', event: 'EU Council decision to authorise the European Commission to open negotiations with the GCC countries.' }] },
+                'Kuwait': { status: 'On Hold', displayName: 'Kuwait (Gulf Cooperation Council)', currentSituation: 'The focus of the EU has shifted to building the relationship through individual partnerships—specifically starting with the UAE—in the hopes of creating a more sustainable framework for future regional cooperation.', keyPoints: ['New negotiating directives adopted by the EU Council'], nextSteps: 'Re-launch of negotiations to be confirmed; focussed scoping is ongoing', timeline: [{ date: '2008', event: 'Suspension of the negotiations' }, { date: '20 June 2025', event: 'EU Council decision to authorise the European Commission to open negotiations with the GCC countries.' }] },
+                'Oman': { status: 'On Hold', displayName: 'Oman (Gulf Cooperation Council)', currentSituation: 'The focus of the EU has shifted to building the relationship through individual partnerships—specifically starting with the UAE—in the hopes of creating a more sustainable framework for future regional cooperation.', keyPoints: ['New negotiating directives adopted by the EU Council'], nextSteps: 'Re-launch of negotiations to be confirmed; focussed scoping is ongoing', timeline: [{ date: '2008', event: 'Suspension of the negotiations' }, { date: '20 June 2025', event: 'EU Council decision to authorise the European Commission to open negotiations with the GCC countries.' }] },
+                'Qatar': { status: 'On Hold', displayName: 'Qatar (Gulf Cooperation Council)', currentSituation: 'The focus of the EU has shifted to building the relationship through individual partnerships—specifically starting with the UAE—in the hopes of creating a more sustainable framework for future regional cooperation.', keyPoints: ['New negotiating directives adopted by the EU Council'], nextSteps: 'Re-launch of negotiations to be confirmed; focussed scoping is ongoing', timeline: [{ date: '2008', event: 'Suspension of the negotiations' }, { date: '20 June 2025', event: 'EU Council decision to authorise the European Commission to open negotiations with the GCC countries.' }] },
+                'Saudi Arabia': { status: 'On Hold', displayName: 'Saudi Arabia (Gulf Cooperation Council)', currentSituation: 'The focus of the EU has shifted to building the relationship through individual partnerships—specifically starting with the UAE—in the hopes of creating a more sustainable framework for future regional cooperation.', keyPoints: ['New negotiating directives adopted by the EU Council'], nextSteps: 'Re-launch of negotiations to be confirmed; focussed scoping is ongoing', timeline: [{ date: '2008', event: 'Suspension of the negotiations' }, { date: '20 June 2025', event: 'EU Council decision to authorise the European Commission to open negotiations with the GCC countries.' }] },
+                'South Korea': { status: 'In Place', displayName: 'South Korea', currentSituation: 'Free Trade agreement in place', keyPoints: ['On 16 December 2025, the UK & Korea concluded the negotiations to upgrade their FTA (which further to Brexit was the same as the EU-KR FTA)', 'Although voices have been raised in the past (mainly from EU side) to upgrade the Free Trade Agreement, there are currently no official negotiations initiated'], nextSteps: 'Monitoring for potential future upgrade negotiations', timeline: [{ date: '13 December 2015', event: 'Entry into force' }], usefulLinks: [{ title: 'Protocol on Rules of Origin', url: 'https://trade.ec.europa.eu/access-to-markets/en/assets/KR_Protocol-on-Rules-of-Origin.pdf' }] }
+            };
+            
+            // Build countryDatabase
+            Object.keys(countryData).forEach(country => {
+                const data = countryData[country];
+                countryDatabase[country] = {
+                    status: data.status,
+                    statusClass: getStatusClass(data.status),
+                    displayName: data.displayName,
+                    currentSituation: data.currentSituation,
+                    keyPoints: data.keyPoints,
+                    nextSteps: data.nextSteps,
+                    timeline: data.timeline,
+                    usefulLinks: data.usefulLinks
+                };
+                countryStatus[country] = data.status;
+            });
+            
+            // Add EU countries
+            euCountries.forEach(country => {
+                countryStatus[country] = 'European Union';
+                countryDatabase[country] = {
+                    status: 'European Union',
+                    statusClass: 'status-eu',
+                    displayName: country + ' (European Union)',
+                    currentSituation: 'Member of the European Union',
+                    keyPoints: [],
+                    nextSteps: '',
+                    timeline: []
+                };
+            });
+            
+            // Add In Place countries
+            inPlaceCountries.forEach(country => {
+                if (!countryStatus[country]) {
+                    countryStatus[country] = 'In Place';
+                    countryDatabase[country] = {
+                        status: 'In Place',
+                        statusClass: 'status-in-place',
+                        displayName: country,
+                        currentSituation: 'Trade agreement in place',
+                        keyPoints: [],
+                        nextSteps: '',
+                        timeline: []
+                    };
+                }
+            });
+            
+            // Add default "No Agreement" entry for all other countries
+            // This will be used as a fallback for countries not explicitly listed
+            const defaultNoAgreement = {
+                status: 'No Agreement',
+                statusClass: 'status-no-agreement',
+                displayName: '',
+                currentSituation: 'No free trade agreement currently in place with the European Union.',
+                keyPoints: [],
+                nextSteps: '',
+                timeline: []
+            };
+            
+            // Initialize map after data is loaded
+            initializeMap();
+        }
+
+        function getStatusClass(status) {
+            switch(status) {
+                case 'European Union': return 'status-eu';
+                case 'In Place': return 'status-in-place';
+                case 'Pending Ratification': return 'status-pending';
+                case 'Under Negotiation': return 'status-negotiation';
+                case 'On Hold': return 'status-on-hold';
+                default: return 'status-no-agreement';
+            }
+        }
+
+        function getColor(status) {
+            switch(status) {
+                case 'European Union': return 'rgb(0, 124, 176)';
+                case 'In Place': return 'rgb(111, 194, 180)';
+                case 'Pending Ratification': return 'rgb(134, 188, 37)';
+                case 'Under Negotiation': return 'rgb(196, 214, 0)';
+                case 'On Hold': return 'rgb(237, 139, 0)';
+                default: return 'rgb(208, 208, 206)';
+            }
+        }
+
+        function displayCountryInfo(countryName) {
+            // Handle country name variations
+            let normalizedName = countryName;
+            if (countryName === 'United States of America') {
+                normalizedName = 'United States';
+            }
+            
+            let data = countryDatabase[normalizedName];
+            const placeholder = document.getElementById('placeholder');
+            const infoContent = document.getElementById('infoContent');
+            
+            // If country not found in database, create default "No Agreement" entry
+            if (!data) {
+                data = {
+                    status: 'No Agreement',
+                    statusClass: 'status-no-agreement',
+                    displayName: countryName,
+                    currentSituation: 'No free trade agreement currently in place with the European Union.',
+                    keyPoints: [],
+                    nextSteps: '',
+                    timeline: [],
+                    usefulLinks: []
+                };
+            }
+            
+            placeholder.style.display = 'none';
+            infoContent.classList.add('active');
+            document.querySelector('.info-panel').classList.add('active');
+            
+            const displayName = data.displayName || normalizedName;
+            const status = countryStatus[normalizedName] || 'No Agreement';
+            
+            // Determine last update date based on country
+            const mercosurCountries = ['Argentina', 'Brazil', 'Paraguay', 'Uruguay'];
+            const australiaCountries = ['Australia'];
+            const koreaCountries = ['South Korea'];
+            const usCountries = ['United States'];
+            let lastUpdateDate = '2 March 2026';
+            
+            if (mercosurCountries.includes(normalizedName) || australiaCountries.includes(normalizedName) || koreaCountries.includes(normalizedName) || usCountries.includes(normalizedName)) {
+                lastUpdateDate = '3 March 2026';
+            }
+            
+            let timelineHTML = '';
+            if (data.timeline && data.timeline.length > 0) {
+                timelineHTML = `
+                    <div class="info-section">
+                        <div class="info-section-title">Timeline</div>
+                        <div class="info-section-content">
+                            ${data.timeline.map(item => `
+                                <div class="timeline-item">
+                                    <div class="timeline-date">${item.date}</div>
+                                    <div class="timeline-event">${item.event}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            let usefulLinksHTML = '';
+            if (data.usefulLinks && data.usefulLinks.length > 0) {
+                usefulLinksHTML = `
+                    <div class="info-section">
+                        <div class="info-section-title">Useful Links</div>
+                        <div class="info-section-content">
+                            <ul>
+                                ${data.usefulLinks.map(link => `<li style="list-style: none; margin-bottom: 8px;"><span style="margin-right: 8px;">🔗</span><a href="${link.url}" target="_blank" style="color: #0066CC; text-decoration: none; font-weight: 500;">${link.title}</a></li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+            
+
+            
+            infoContent.innerHTML = `
+                <div class="country-header">
+                    <div class="country-header-content">
+                        <h2 class="country-name">${displayName}</h2>
+                        <span class="status-badge ${data.statusClass}">${status}</span>
+                    </div>
+                    <button class="info-panel-close" id="closeInfoPanel">&times;</button>
+                </div>
+                
+                ${data.currentSituation ? `
+                <div class="info-section">
+                    <div class="info-section-title">Current Situation</div>
+                    <div class="info-section-content">
+                        ${data.currentSituation}
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${data.keyPoints && data.keyPoints.length > 0 ? `
+                <div class="info-section">
+                    <div class="info-section-title">Key Points</div>
+                    <div class="info-section-content">
+                        <ul>
+                            ${data.keyPoints.map(point => `<li>${point}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${data.nextSteps ? `
+                <div class="info-section">
+                    <div class="info-section-title">Next Steps</div>
+                    <div class="info-section-content">
+                        ${data.nextSteps}
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${timelineHTML}
+                ${usefulLinksHTML}
+                
+                <div class="last-update">
+                    Last Update on ${lastUpdateDate}
+                </div>
+            `;
+            
+            // Add close button handler
+            document.getElementById('closeInfoPanel').addEventListener('click', function() {
+                document.querySelector('.info-panel').classList.remove('active');
+                infoContent.classList.remove('active');
+            });
+        }
+
+        // Initialize map function
+        function initializeMap() {
+            mapInstance = L.map('map').setView([20, 0], 2);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(mapInstance);
+
+            // Load GeoJSON and color countries
+            fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
+                .then(response => response.json())
+                .then(data => {
+                    // Store all country names from GeoJSON
+                    allGeoJSONCountries = data.features.map(feature => feature.properties.name);
+                    L.geoJSON(data, {
+                        style: function(feature) {
+                            const countryName = feature.properties.name;
+                            const status = countryStatus[countryName];
+                            return {
+                                fillColor: getColor(status),
+                                weight: 1,
+                                opacity: 1,
+                                color: '#fff',
+                                fillOpacity: 0.85
+                            };
+                        },
+                        onEachFeature: function(feature, layer) {
+                            let countryName = feature.properties.name;
+                            const originalName = countryName;
+                            
+                            // Debug: log all country names
+                            console.log('GeoJSON country:', originalName);
+                            
+                            // Normalize country names to match our database
+                            if (countryName === 'Korea' || countryName === 'Republic of Korea' || countryName === 'South Korea') {
+                                countryName = 'South Korea';
+                            }
+                            if (countryName === 'United States of America' || countryName === 'United States') {
+                                countryName = 'United States';
+                            }
+                            
+                            // Debug: log country names to console
+                            if (['United States', 'Brazil', 'Australia', 'South Korea'].includes(countryName)) {
+                                console.log('Normalized to:', countryName);
+                            }
+                            
+                            const status = countryStatus[countryName];
+                            
+                            // List of recently updated countries (3 March 2026)
+                            const recentlyUpdated = ['Argentina', 'Brazil', 'Paraguay', 'Uruguay', 'Australia', 'South Korea', 'United States', 'United States of America'];
+                            
+                            layer.on('click', function() {
+                                displayCountryInfo(countryName);
+                            });
+                            
+                            layer.on('mouseover', function() {
+                                this.setStyle({
+                                    weight: 2,
+                                    color: '#333',
+                                    fillOpacity: 1
+                                });
+                            });
+                            
+                            layer.on('mouseout', function() {
+                                this.setStyle({
+                                    weight: 1,
+                                    color: '#fff',
+                                    fillOpacity: 0.85
+                                });
+                            });
+                            
+                            if (status) {
+                                layer.bindPopup(`<strong>${countryName}</strong><br>${status}`);
+                            }
+                            
+                            // Add indicator for recently updated countries
+                            // For Mercosur countries, only show icon on Brazil
+                            const mercosurCountries = ['Argentina', 'Brazil', 'Paraguay', 'Uruguay'];
+                            const isMercosur = mercosurCountries.includes(countryName);
+                            
+                            // Countries that should have warning icons with specific coordinates
+                            const iconCountries = {
+                                'Brazil': [-14.235004, -51.92528],
+                                'Australia': [-25.274398, 133.775136],
+                                'South Korea': [35.907757, 127.766922],
+                                'United States': [37.09024, -95.712891],
+                                'India': [20.5937, 78.9629],
+                                'Indonesia': [-0.7893, 113.9213]
+                            };
+                            
+                            if (iconCountries[countryName]) {
+                                // For Mercosur, only show on Brazil
+                                if (isMercosur && countryName !== 'Brazil') {
+                                    // Skip other Mercosur countries
+                                } else {
+                                    const coords = iconCountries[countryName];
+                                    console.log('Adding icon to:', countryName, 'at', coords);
+                                    const indicator = L.marker([coords[0], coords[1]], {
+                                        icon: L.divIcon({
+                                            className: 'updated-indicator',
+                                            html: '⚠️',
+                                            iconSize: [24, 24],
+                                            iconAnchor: [12, 12]
+                                        }),
+                                        interactive: false
+                                    }).addTo(mapInstance);
+                                }
+                            }
+                        }
+                    }).addTo(mapInstance);
+                })
+                .catch(error => console.error('Error loading GeoJSON:', error));
+        }
+
+        // Function to display countries list
+        function displayCountriesList(status) {
+            const panel = document.getElementById('countriesListPanel');
+            const content = document.getElementById('countriesListContent');
+            const title = document.getElementById('countriesListTitle');
+            
+            // Special handling for "No Agreement" status
+            if (status === 'No Agreement') {
+                // Get all countries from GeoJSON that are NOT in countryStatus
+                countries = allGeoJSONCountries.filter(country => !countryStatus[country]);
+            } else {
+                // Get all countries with the specified status
+                countries = Object.keys(countryStatus).filter(country => countryStatus[country] === status);
+            }
+            
+            // Sort countries alphabetically
+            countries.sort();
+            
+            // Update title
+            title.textContent = `Countries with ${status} Status (${countries.length})`;
+            
+            // Create country items with status-specific classes
+            content.innerHTML = countries.map(country => {
+                const cStatus = countryStatus[country] || 'No Agreement';
+                const statusClass = getStatusClass(cStatus);
+                return `<div class="country-item ${statusClass}">${country}</div>`;
+            }).join('');
+            
+            // Remove all status classes from panel
+            panel.classList.remove('status-eu', 'status-in-place', 'status-pending', 'status-negotiation', 'status-on-hold', 'status-no-agreement');
+            
+            // Add the appropriate status class based on the selected status
+            const panelStatusClass = getStatusClass(status);
+            panel.classList.add(panelStatusClass);
+            
+            // Show panel
+            panel.classList.add('active');
+        }
+        
+        // Add click handlers to legend items
+        document.addEventListener('DOMContentLoaded', function() {
+            const legendItems = document.querySelectorAll('.legend-item');
+            
+            legendItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    const statusText = this.querySelector('span').textContent;
+                    displayCountriesList(statusText);
+                });
+            });
+            
+            // Close button handler
+            document.getElementById('closeCountriesList').addEventListener('click', function() {
+                document.getElementById('countriesListPanel').classList.remove('active');
+            });
+        });
+
+        // Initialize data and map
+        initializeData();
+    </script>
+</body>
+</html>
